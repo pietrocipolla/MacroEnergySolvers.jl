@@ -96,6 +96,7 @@ function solve_subproblem(m::Model,planning_sol::NamedTuple,linking_variables_su
     elseif expect_feasible_subproblems==true
         compute_conflict!(m)
             list_of_conflicting_constraints = ConstraintRef[];
+            # JuMP groups constraints by function/set type, so we iterate by type first.
             for (F, S) in list_of_constraint_types(m)
                 for con in all_constraints(m, F, S)
                     if get_attribute(con, MOI.ConstraintConflictStatus()) == MOI.IN_CONFLICT
@@ -117,6 +118,7 @@ function solve_subproblem(m::Model,planning_sol::NamedTuple,linking_variables_su
         if !has_values(m)
             compute_conflict!(m)
             list_of_conflicting_constraints = ConstraintRef[];
+            # JuMP groups constraints by function/set type, so we iterate by type first.
             for (F, S) in list_of_constraint_types(m)
                 for con in all_constraints(m, F, S)
                     if get_attribute(con, MOI.ConstraintConflictStatus()) == MOI.IN_CONFLICT
@@ -144,13 +146,35 @@ end
 
 function solve_local_subproblems(subproblem_local::Vector{Dict{Any,Any}},planning_sol::NamedTuple, expect_feasible_subproblems::Bool)
 
-    local_sol=Dict();
-    for sp in subproblem_local
-        m = sp[:model];
-        linking_variables_sub = sp[:linking_variables_sub]
-        w = sp[:subproblem_index];
-		local_sol[w] = solve_subproblem(m,planning_sol,linking_variables_sub,expect_feasible_subproblems);
+    local_sol = Dict();
+    n_local = length(subproblem_local)
+
+    if Base.Threads.nthreads() == 1 || n_local <= 1
+        for sp in subproblem_local
+            m = sp[:model];
+            linking_variables_sub = sp[:linking_variables_sub]
+            w = sp[:subproblem_index];
+			local_sol[w] = solve_subproblem(m,planning_sol,linking_variables_sub,expect_feasible_subproblems);
+        end
+        return local_sol
     end
+
+    partial_results = Vector{Any}(undef, n_local)
+    # Solve in parallel and write by index to avoid concurrent writes to Dict.
+    Base.Threads.@threads for i in 1:n_local
+        sp = subproblem_local[i]
+        m = sp[:model]
+        linking_variables_sub = sp[:linking_variables_sub]
+        w = sp[:subproblem_index]
+        partial_results[i] = (w, solve_subproblem(m, planning_sol, linking_variables_sub, expect_feasible_subproblems))
+    end
+
+    # Merge serially because Dict is not thread-safe for concurrent mutation.
+    for item in partial_results
+        w, result = item
+        local_sol[w] = result
+    end
+
     return local_sol
 end
 
