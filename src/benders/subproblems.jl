@@ -8,7 +8,9 @@ end
 
 function add_slacks_to_subproblems!(m_subproblems::DArray{Dict{Any, Any}, 1, Vector{Dict{Any, Any}}})
 
-    @sync for p in workers()
+    p_id = [p for p in procs(m_subproblems) if p in workers()]
+
+    @sync for p in p_id
         @async @spawnat p begin
             add_slacks_to_local_subproblems!(localpart(m_subproblems));
         end
@@ -182,7 +184,7 @@ and merged into a single dictionary containing all subproblem solutions.
 """
 function solve_subproblems(m_subproblems::DArray{Dict{Any, Any}, 1, Vector{Dict{Any, Any}}},planning_sol::NamedTuple,expect_feasible_subproblems::Bool)
 
-    p_id = workers();
+    p_id = [p for p in procs(m_subproblems) if p in workers()]
     np_id = length(p_id);
 
     sub_results = [Dict() for k in 1:np_id];
