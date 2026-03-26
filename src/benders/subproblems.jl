@@ -148,8 +148,12 @@ function solve_local_subproblems(subproblem_local::Vector{Dict{Any,Any}},plannin
 
     local_sol = Dict();
     n_local = length(subproblem_local)
+    
+    # Diagnostic logging for parallelization
+    @info "[Worker $(Distributed.myid())] solve_local_subproblems: n_local=$n_local, nthreads=$(Base.Threads.nthreads())"
 
     if Base.Threads.nthreads() == 1 || n_local <= 1
+        @info "[Worker $(Distributed.myid())] Using serial mode (nthreads=$(Base.Threads.nthreads()), n_local=$n_local)"
         for sp in subproblem_local
             m = sp[:model];
             linking_variables_sub = sp[:linking_variables_sub]
@@ -159,6 +163,7 @@ function solve_local_subproblems(subproblem_local::Vector{Dict{Any,Any}},plannin
         return local_sol
     end
 
+    @info "[Worker $(Distributed.myid())] Using threaded mode with $(Base.Threads.nthreads()) threads for $n_local subproblems"
     partial_results = Vector{Any}(undef, n_local)
     # Solve in parallel and write by index to avoid concurrent writes to Dict.
     Base.Threads.@threads for i in 1:n_local
@@ -210,6 +215,7 @@ function solve_subproblems(m_subproblems::DArray{Dict{Any, Any}, 1, Vector{Dict{
 
     p_id = [p for p in procs(m_subproblems) if p in workers()]
     np_id = length(p_id);
+    @info "[Main] distribute solve_subproblems: $np_id workers, $(nprocs()) total processes"
 
     sub_results = [Dict() for k in 1:np_id];
 
@@ -225,6 +231,7 @@ end
 
 function solve_subproblems(m_subproblems::Vector{Dict{Any, Any}},planning_sol::NamedTuple,expect_feasible_subproblems::Bool)
     
+    @info "[Serial] solve_subproblems: $(length(m_subproblems)) subproblems, nthreads=$(Base.Threads.nthreads())"
     sub_results = solve_local_subproblems(m_subproblems,planning_sol,expect_feasible_subproblems); 
 
     return sub_results
