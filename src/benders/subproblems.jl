@@ -88,11 +88,13 @@ function solve_subproblem(m::Model,planning_sol::NamedTuple,linking_variables_su
 	fix_linking_variables!(m,planning_sol,linking_variables_sub)
 
 	optimize!(m)
+
+    solver_time = solve_time(m)
 	
 	if has_values(m)
 		op_cost = objective_value(m);
 		lambda = [dual(FixRef(variable_by_name(m,y))) for y in linking_variables_sub];
-		theta_coeff = 1;	
+		theta_coeff = 1;
     elseif expect_feasible_subproblems==true
         compute_conflict!(m)
             list_of_conflicting_constraints = ConstraintRef[];
@@ -115,6 +117,7 @@ function solve_subproblem(m::Model,planning_sol::NamedTuple,linking_variables_su
         @objective(m, Min, m[:slack_max])
         
         optimize!(m)
+        solver_time += solve_time(m)
         if !has_values(m)
             compute_conflict!(m)
             list_of_conflicting_constraints = ConstraintRef[];
@@ -139,7 +142,7 @@ function solve_subproblem(m::Model,planning_sol::NamedTuple,linking_variables_su
 
 	end
     
-	return (op_cost=op_cost,lambda = lambda,theta_coeff=theta_coeff)
+	return (op_cost = op_cost, lambda = lambda, theta_coeff = theta_coeff, solver_time = solver_time)
 
 end
 

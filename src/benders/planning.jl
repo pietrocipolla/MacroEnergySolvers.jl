@@ -42,7 +42,7 @@ function solve_planning_problem(m::Model,planning_variables::Vector{String})
         @error "The planning solution failed. This should not happen."
     end
 
-    return planning_sol, LB
+    return planning_sol, LB, solve_time(m)
 end
 
 function add_approximate_variable_cost!(m::Model, number_of_subproblems::Int)

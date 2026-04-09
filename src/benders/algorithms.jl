@@ -105,6 +105,10 @@ function benders(planning_problem::Model,subproblems::Union{Vector{Dict{Any, Any
     UB_hist = Float64[];
 	gap_hist = Float64[];
     cpu_time = Float64[];
+	cpu_subop_time = Float64[];
+	cpu_planning_time = Float64[];
+	cpu_subop_time_solver = Float64[];
+	cpu_planning_time_solver = Float64[];
 
 	planning_sol_best = deepcopy(planning_sol);
 	subop_sol_best = Dict{Any,Any}()
@@ -123,6 +127,9 @@ function benders(planning_problem::Model,subproblems::Union{Vector{Dict{Any, Any
 		cpu_subop_sol = time()-start_subop_sol;
 		@info("Solving the subproblems required $(tidy_timing(cpu_subop_sol)) seconds")
 
+		subop_solver_time_iter = sum(subop_sol[w].solver_time for w in keys(subop_sol))
+		@info("Subproblems solver time (sum) = $(tidy_timing(subop_solver_time_iter)) seconds")
+
 		UBnew = compute_upper_bound(planning_problem,planning_sol,subop_sol);
 		if UBnew < UB
 			planning_sol_best = deepcopy(planning_sol);
@@ -140,7 +147,7 @@ function benders(planning_problem::Model,subproblems::Union{Vector{Dict{Any, Any
 
 		start_planning_sol = time()
 
-		unst_planning_sol, LBnew = solve_planning_problem(planning_problem,planning_variables);
+		unst_planning_sol, LBnew, cpu_planning_time_iter = solve_planning_problem(planning_problem,planning_variables);
 
 		cpu_planning_sol = time()-start_planning_sol;
 		@info("Solving the planning problem required $(tidy_timing(cpu_planning_sol)) seconds")
@@ -154,6 +161,10 @@ function benders(planning_problem::Model,subproblems::Union{Vector{Dict{Any, Any
         append!(UB_hist,UB)
         append!(cpu_time,time()-solver_start_time)
 		append!(gap_hist, running_gap)
+		append!(cpu_subop_time, cpu_subop_sol);
+		append!(cpu_planning_time, cpu_planning_sol);
+		append!(cpu_subop_time_solver, subop_solver_time_iter)
+		append!(cpu_planning_time_solver, cpu_planning_time_iter)
 
 		info_string = "k = $k      LB = $(round_from_tol(LB, ConvTol, 2))     UB = $(round_from_tol(UB, ConvTol, 2))       Gap = $(round_from_tol(running_gap, ConvTol, 2))       CPU Time = $(tidy_timing(cpu_time[end]))"
 		if any(subop_sol[w].theta_coeff==0 for w in keys(subop_sol))
@@ -235,7 +246,18 @@ function benders(planning_problem::Model,subproblems::Union{Vector{Dict{Any, Any
 		set_logger(old_logger)
 	end
 	
-	return (planning_problem=planning_problem,planning_sol = planning_sol_best, subop_sol = subop_sol_best,LB_hist = LB_hist,UB_hist = UB_hist,gap_hist = gap_hist, termination_status = term_status, cpu_time = cpu_time, planning_sol_hist = planning_sol_hist)
+	return (planning_problem = planning_problem, 
+			planning_sol = planning_sol_best, 
+			subop_sol = subop_sol_best,
+			LB_hist = LB_hist,
+			UB_hist = UB_hist,
+			gap_hist = gap_hist, 
+			termination_status = term_status, 
+			cpu_time = cpu_time, 
+			cpu_planning_time = cpu_planning_time, 
+			cpu_subop_time = cpu_subop_time, 
+			cpu_subop_time_solver = cpu_subop_time_solver,
+			planning_sol_hist = planning_sol_hist)
 	
 end
 
