@@ -254,7 +254,8 @@ function benders(planning_problem::Model,subproblems::Union{Vector{Dict{Any, Any
 			gap_hist = gap_hist, 
 			termination_status = term_status, 
 			cpu_time = cpu_time, 
-			cpu_planning_time = cpu_planning_time, 
+			cpu_planning_time = cpu_planning_time,
+			cpu_planning_time_solver = cpu_planning_time_solver,
 			cpu_subop_time = cpu_subop_time, 
 			cpu_subop_time_solver = cpu_subop_time_solver,
 			planning_sol_hist = planning_sol_hist)
